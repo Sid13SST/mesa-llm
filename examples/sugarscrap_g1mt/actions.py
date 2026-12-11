@@ -118,6 +118,18 @@ def propose_trade(
     if not isinstance(other_agent, Trader):
         return f"agent {other_agent_id} is not a valid trader."
 
+    if other_agent.pos is None or agent.pos is None:
+        return f"agent {other_agent_id} is not placed on the grid."
+
+    dx = abs(other_agent.pos[0] - agent.pos[0])
+    dy = abs(other_agent.pos[1] - agent.pos[1])
+
+    if max(dx, dy) > agent.vision:
+        return (
+            f"agent {other_agent_id} is not a neighbor of agent {agent.unique_id}. "
+            f"Trades are only possible within vision range ({agent.vision})."
+        )
+
     # Simple trade acceptance logic for demonstration
     if sugar_amount <= 0 or spice_amount <= 0:
         return "sugar_amount and spice_amount must be positive."
