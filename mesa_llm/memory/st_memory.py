@@ -107,16 +107,25 @@ class ShortTermMemory(Memory):
         if self.display and new_entry is not None:
             new_entry.display()
 
+    def _visible_entries(self) -> list[MemoryEntry]:
+        """Finalized entries plus the in-progress step's staged entry."""
+        entries = list(self.short_term_memory)
+        staged = getattr(self, "_current_step_entry", None)
+        if staged is not None:
+            entries.append(staged)
+        return entries
+
     def format_short_term(self) -> str:
         """
         Get the short term memory
         """
-        if not self.short_term_memory:
+        entries = self._visible_entries()
+        if not entries:
             return "No recent memory."
 
         else:
             lines = []
-            for st_memory_entry in self.short_term_memory:
+            for st_memory_entry in entries:
                 lines.append(
                     f"Step {st_memory_entry.step}: \n{st_memory_entry.content}"
                 )
@@ -130,7 +139,7 @@ class ShortTermMemory(Memory):
         Get the communication history
         """
         lines = []
-        for entry in self.short_term_memory:
+        for entry in self._visible_entries():
             if "message" not in entry.content:
                 continue
             msgs = entry.content["message"]
