@@ -59,15 +59,16 @@ def step_agents_parallel_sync(agents: list[Agent | LLMAgent]) -> None:
     if _PARALLEL_STEPPING_MODE == "asyncio":
         try:
             asyncio.get_running_loop()
+        except RuntimeError:
+            # No event loop - create one
+            asyncio.run(step_agents_parallel(agents))
+        else:
             # If in event loop, use thread
             with concurrent.futures.ThreadPoolExecutor() as executor:
                 future = executor.submit(
                     lambda: asyncio.run(step_agents_parallel(agents))
                 )
                 future.result()
-        except RuntimeError:
-            # No event loop - create one
-            asyncio.run(step_agents_parallel(agents))
     elif _PARALLEL_STEPPING_MODE == "threading":
         step_agents_multithreaded(agents)
     else:
