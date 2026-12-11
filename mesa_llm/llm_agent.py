@@ -1164,7 +1164,11 @@ class LLMAgent(Agent):
                     stacklevel=4,
                 )
                 self.__class__._warned_sync_astep_fallback = True
-            return raw_step(self)
+            self._in_wrapped_step = True
+            try:
+                return raw_step(self)
+            finally:
+                self._in_wrapped_step = False
 
         await self.apre_step()
         return await _arun_step_body_with_post(
@@ -1191,12 +1195,19 @@ class LLMAgent(Agent):
                 """
                 This is the wrapper that is used to integrate the pre_step and post_step methods into the step method of the child agent.
                 """
-                LLMAgent.pre_step(self, *args, **kwargs)
-                return _run_step_body_with_post(
-                    lambda: user_step(self, *args, **kwargs),
-                    lambda: LLMAgent.post_step(self, *args, **kwargs),
-                    "post_step",
-                )
+                if self.__dict__.get("_in_wrapped_step", False):
+                    # super().step() from a subclass: hooks already ran.
+                    return user_step(self, *args, **kwargs)
+                self._in_wrapped_step = True
+                try:
+                    LLMAgent.pre_step(self, *args, **kwargs)
+                    return _run_step_body_with_post(
+                        lambda: user_step(self, *args, **kwargs),
+                        lambda: LLMAgent.post_step(self, *args, **kwargs),
+                        "post_step",
+                    )
+                finally:
+                    self._in_wrapped_step = False
 
             cls.step = wrapped
 
@@ -1206,11 +1217,17 @@ class LLMAgent(Agent):
                 """
                 Async wrapper for astep method.
                 """
-                await self.apre_step()
-                return await _arun_step_body_with_post(
-                    lambda: user_astep(self, *args, **kwargs),
-                    self.apost_step,
-                    "apost_step",
-                )
+                if self.__dict__.get("_in_wrapped_astep", False):
+                    return await user_astep(self, *args, **kwargs)
+                self._in_wrapped_astep = True
+                try:
+                    await self.apre_step()
+                    return await _arun_step_body_with_post(
+                        lambda: user_astep(self, *args, **kwargs),
+                        self.apost_step,
+                        "apost_step",
+                    )
+                finally:
+                    self._in_wrapped_astep = False
 
             cls.astep = awrapped
